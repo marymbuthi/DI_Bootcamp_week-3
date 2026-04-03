@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Coloring Squares</title>
+</head>
+<body>
+<script>
+  // ── Styles ──────────────────────────────────────────────
+  const style = document.createElement('style');
+  style.textContent = `
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: sans-serif; padding: 1rem; background: #fff; color: #111; }
+    .tool-label { font-size: 12px; color: #666; font-weight: 500; }
+    .color-swatch {
+      width: 28px; height: 28px; border-radius: 50%; cursor: pointer;
+      border: 2px solid transparent; transition: transform 0.1s; display: inline-block;
+    }
+    .color-swatch:hover { transform: scale(1.15); }
+    .color-swatch.active { border-color: #111; transform: scale(1.15); }
+    .cell {
+      border-right: 0.5px solid #e0e0e0;
+      border-bottom: 0.5px solid #e0e0e0;
+      background: #fff;
+    }
+    button {
+      padding: 5px 12px; font-size: 12px; border-radius: 8px;
+      border: 1px solid #ccc; background: #fff; cursor: pointer;
+    }
+    button:hover, button.active { background: #f0f0f0; }
+  `;
+  document.head.appendChild(style);
+
+  // ── Helper: create element with props & styles ───────────
+  function el(tag, styles = {}, attrs = {}) {
+    const node = document.createElement(tag);
+    Object.assign(node.style, styles);
+    Object.entries(attrs).forEach(([k, v]) => {
+      if (k === 'textContent') node.textContent = v;
+      else if (k === 'className') node.className = v;
+      else node.setAttribute(k, v);
+    });
+    return node;
+  }
+
+  // ── State ────────────────────────────────────────────────
+  const colors = [
+    '#E24B4A', '#D85A30', '#EF9F27', '#639922',
+    '#1D9E75', '#185FA5', '#7F77DD', '#D4537E',
+    '#2C2C2A', '#888780', '#FFFFFF'
+  ];
+  let activeColor = colors[5];
+  let isErasing = false;
+  let isDrawing = false;
+  let gridSize = 16;
+
+  // ── App container ────────────────────────────────────────
+  const app = el('div', { padding: '1rem 0' });
+
+  const title = el('h2', { fontSize: '16px', fontWeight: '500', marginBottom: '0.5rem' },
+    { textContent: 'Coloring Squares' });
+
+  const subtitle = el('p', { fontSize: '13px', color: '#666', marginBottom: '1rem', lineHeight: '1.5' },
+    { textContent: 'Pick a color, then click and drag to paint the grid.' });
+
+  // ── Toolbar ──────────────────────────────────────────────
+  const toolbar = el('div', {
+    display: 'flex', alignItems: 'center', gap: '12px',
+    flexWrap: 'wrap', marginBottom: '1rem'
+  });
+
+  // Color section
+  const colorSection = el('div', { display: 'flex', alignItems: 'center', gap: '8px' });
+  const colorLabel = el('span', {}, { className: 'tool-label', textContent: 'Color' });
+  const paletteRow = el('div', { display: 'flex', gap: '6px', flexWrap: 'wrap' });
+
+  let activeSwatchEl = null;
+
+  colors.forEach(c => {
+    const swatch = el('div', { background: c }, { className: 'color-swatch' });
+    if (c === '#FFFFFF') swatch.style.border = '2px solid #ccc';
+    if (c === activeColor) { swatch.classList.add('active'); activeSwatchEl = swatch; }
+
+    swatch.addEventListener('click', () => {
+      if (activeSwatchEl) activeSwatchEl.classList.remove('active');
+      swatch.classList.add('active');
+      activeSwatchEl = swatch;
+      activeColor = c;
+      isErasing = false;
+      eraserBtn.classList.remove('active');
+    });
+
+    paletteRow.appendChild(swatch);
+  });
+
+  colorSection.appendChild(colorLabel);
+  colorSection.appendChild(paletteRow);
+
+  // Eraser section
+  const toolSection = el('div', { display: 'flex', alignItems: 'center', gap: '8px' });
+  const toolLabel = el('span', {}, { className: 'tool-label', textContent: 'Tool' });
+  const eraserBtn = el('button', {}, { textContent: 'Eraser' });
+
+  eraserBtn.addEventListener('click', () => {
+    isErasing = !isErasing;
+    eraserBtn.classList.toggle('active', isErasing);
+    if (isErasing && activeSwatchEl) activeSwatchEl.classList.remove('active');
+    if (!isErasing && activeSwatchEl) activeSwatchEl.classList.add('active');
+  });
+
+  toolSection.appendChild(toolLabel);
+  toolSection.appendChild(eraserBtn);
+
+  // Grid size section
+  const sizeSection = el('div', { display: 'flex', alignItems: 'center', gap: '8px' });
+  const sizeLabel = el('span', {}, { className: 'tool-label', textContent: 'Grid' });
+
+  const sizeRange = el('input', { width: '80px' }, { type: 'range', min: '8', max: '32', value: '16', step: '1' });
+  const sizeOut = el('span', { fontSize: '12px', color: '#666', minWidth: '36px' },
+    { textContent: '16×16' });
+
+  sizeRange.addEventListener('input', () => {
+    gridSize = parseInt(sizeRange.value);
+    sizeOut.textContent = `${gridSize}×${gridSize}`;
+    buildGrid();
+  });
+
+  sizeSection.appendChild(sizeLabel);
+  sizeSection.appendChild(sizeRange);
+  sizeSection.appendChild(sizeOut);
+
+  // Clear button
+  const clearBtn = el('button', {}, { textContent: 'Clear' });
+  clearBtn.addEventListener('click', () => {
+    document.querySelectorAll('.cell').forEach(c => c.style.background = '#fff');
+  });
+
+  toolbar.appendChild(colorSection);
+  toolbar.appendChild(toolSection);
+  toolbar.appendChild(sizeSection);
+  toolbar.appendChild(clearBtn);
+
+  // ── Grid ─────────────────────────────────────────────────
+  const grid = el('div', {
+    display: 'grid',
+    border: '1px solid #ddd',
+    borderRadius: '8px',
+    overflow: 'hidden',
+    touchAction: 'none'
+  });
+
+  function buildGrid() {
+    grid.innerHTML = '';
+    const cellSize = Math.min(
+      Math.floor((Math.min(window.innerWidth - 32, 600)) / gridSize),
+      32
+    );
+    grid.style.gridTemplateColumns = `repeat(${gridSize}, ${cellSize}px)`;
+    grid.style.width = `${cellSize * gridSize}px`;
+
+    for (let i = 0; i < gridSize * gridSize; i++) {
+      const cell = el('div', { width: cellSize + 'px', height: cellSize + 'px' },
+        { className: 'cell' });
+      grid.appendChild(cell);
+    }
+  }
+
+  function paintCell(target) {
+    if (!target.classList.contains('cell')) return;
+    target.style.background = isErasing ? '#fff' : activeColor;
+  }
+
+  // Mouse events
+  grid.addEventListener('mousedown', e => {
+    isDrawing = true;
+    paintCell(e.target);
+    e.preventDefault();
+  });
+
+  grid.addEventListener('mouseover', e => {
+    if (isDrawing) paintCell(e.target);
+  });
+
+  document.addEventListener('mouseup', () => { isDrawing = false; });
+
+  // Touch events
+  grid.addEventListener('touchstart', e => {
+    isDrawing = true;
+    const t = e.touches[0];
+    const target = document.elementFromPoint(t.clientX, t.clientY);
+    if (target) paintCell(target);
+    e.preventDefault();
+  }, { passive: false });
+
+  grid.addEventListener('touchmove', e => {
+    const t = e.touches[0];
+    const target = document.elementFromPoint(t.clientX, t.clientY);
+    if (target) paintCell(target);
+    e.preventDefault();
+  }, { passive: false });
+
+  document.addEventListener('touchend', () => { isDrawing = false; });
+
+  // ── Status bar ───────────────────────────────────────────
+  const status = el('p', { marginTop: '0.75rem', fontSize: '12px', color: '#999' },
+    { textContent: 'Hold and drag to draw' });
+
+  // ── Assemble & mount ─────────────────────────────────────
+  app.appendChild(title);
+  app.appendChild(subtitle);
+  app.appendChild(toolbar);
+  app.appendChild(grid);
+  app.appendChild(status);
+  document.body.appendChild(app);
+
+  buildGrid();
+</script>
+</body>
+</html>

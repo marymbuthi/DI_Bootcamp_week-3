@@ -1,0 +1,45 @@
+// ============================================
+//   STAR PATTERN - Two Solutions
+// ============================================
+
+const rows = 6;
+
+// --------------------------------------------
+// Solution 1: One Loop (using repeat())
+// --------------------------------------------
+console.log("=== Solution 1: One Loop ===");
+
+for (let i = 1; i <= rows; i++) {
+  let row = "* ".repeat(i).trimEnd();
+  console.log(row);
+}
+
+// Output:
+// *
+// * *
+// * * *
+// * * * *
+// * * * * *
+// * * * * * *
+
+
+// --------------------------------------------
+// Solution 2: Nested Loops
+// --------------------------------------------
+console.log("\n=== Solution 2: Nested Loops ===");
+
+for (let i = 1; i <= rows; i++) {
+  let row = "";
+  for (let j = 1; j <= i; j++) {
+    row += j < i ? "* " : "*";
+  }
+  console.log(row);
+}
+
+// Output:
+// *
+// * *
+// * * *
+// * * * *
+// * * * * *
+// * * * * * *

@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Todo List</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+</head>
+<body>
+  <div class="container">
+    <h1>My Todo List</h1>
+    <form id="todoForm">
+      <input type="text" id="taskInput" placeholder="Add a new task..." />
+      <button type="submit">Submit</button>
+    </form>
+    <div class="listTasks"></div>
+  </div>
+
+<script>
+  // ── Inject styles ────────────────────────────────────────
+  const style = document.createElement('style');
+  style.textContent = `
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: sans-serif;
+      background: #f4f4f4;
+      display: flex;
+      justify-content: center;
+      padding: 2rem;
+    }
+    .container {
+      background: #fff;
+      border-radius: 10px;
+      padding: 2rem;
+      width: 100%;
+      max-width: 500px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.1);
+    }
+    h1 {
+      font-size: 22px;
+      font-weight: 600;
+      margin-bottom: 1.5rem;
+      color: #111;
+    }
+    form {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 1.5rem;
+    }
+    form input[type="text"] {
+      flex: 1;
+      padding: 10px 14px;
+      font-size: 14px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    form input[type="text"]:focus { border-color: #555; }
+    form button {
+      padding: 10px 18px;
+      font-size: 14px;
+      background: #111;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    form button:hover { background: #333; }
+    .task-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      margin-bottom: 8px;
+      background: #f9f9f9;
+      border: 1px solid #e8e8e8;
+      transition: background 0.15s;
+    }
+    .task-item:hover { background: #f0f0f0; }
+    .delete-btn {
+      background: none;
+      border: none;
+      color: #aaa;
+      cursor: pointer;
+      font-size: 14px;
+      padding: 2px 4px;
+      transition: color 0.2s;
+      flex-shrink: 0;
+    }
+    .delete-btn:hover { color: #e24b4a; }
+    .task-item input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      cursor: pointer;
+      flex-shrink: 0;
+      accent-color: #111;
+    }
+    .task-label {
+      font-size: 14px;
+      color: #111;
+      flex: 1;
+      cursor: pointer;
+      transition: color 0.2s, text-decoration 0.2s;
+    }
+    .task-item.done .task-label {
+      text-decoration: line-through;
+      color: #e24b4a;
+    }
+  `;
+  document.head.appendChild(style);
+
+  // ── State ────────────────────────────────────────────────
+  const tasks = [];
+  let nextId = 0;
+
+  // ── DOM references ───────────────────────────────────────
+  const form      = document.getElementById('todoForm');
+  const taskInput = document.getElementById('taskInput');
+  const listTasks = document.querySelector('.listTasks');
+
+  // ── addTask() ────────────────────────────────────────────
+  function addTask() {
+    const text = taskInput.value.trim();
+
+    // 1. Check input is not empty
+    if (text === '') {
+      taskInput.focus();
+      return;
+    }
+
+    // 2. Build task object and push to array (Bonus I)
+    const task = {
+      task_id: nextId,
+      text: text,
+      done: false
+    };
+    tasks.push(task);
+
+    // 3. Build the DOM element
+    const item = document.createElement('div');
+    item.classList.add('task-item');
+    item.setAttribute('data-task-id', task.task_id);
+
+    // Delete button
+    const deleteBtn = document.createElement('button');
+    deleteBtn.classList.add('delete-btn');
+    deleteBtn.innerHTML = '<i class="fa-solid fa-xmark"></i>';
+    deleteBtn.addEventListener('click', () => deleteTask(task.task_id));
+
+    // Checkbox
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.id = `task-${task.task_id}`;
+    checkbox.addEventListener('change', () => doneTask(task.task_id));
+
+    // Label
+    const label = document.createElement('label');
+    label.classList.add('task-label');
+    label.htmlFor = `task-${task.task_id}`;
+    label.textContent = text;
+
+    // Assemble: [X] [checkbox] [label]
+    item.appendChild(deleteBtn);
+    item.appendChild(checkbox);
+    item.appendChild(label);
+    listTasks.appendChild(item);
+
+    // 4. Reset and increment
+    taskInput.value = '';
+    taskInput.focus();
+    nextId++;
+  }
+
+  // ── doneTask() (Bonus I) ─────────────────────────────────
+  function doneTask(id) {
+    const task = tasks.find(t => t.task_id === id);
+    if (!task) return;
+    task.done = !task.done;
+
+    const item = listTasks.querySelector(`[data-task-id="${id}"]`);
+    if (item) item.classList.toggle('done', task.done);
+  }
+
+  // ── deleteTask() (Bonus II) ──────────────────────────────
+  function deleteTask(id) {
+    const index = tasks.findIndex(t => t.task_id === id);
+    if (index !== -1) tasks.splice(index, 1);
+
+    const item = listTasks.querySelector(`[data-task-id="${id}"]`);
+    if (item) item.remove();
+  }
+
+  // ── Form submit event ────────────────────────────────────
+  form.addEventListener('submit', function(e) {
+    e.preventDefault();
+    addTask();
+  });
+</script>
+</body>
+</html>
